@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Statistiques des Origines · Généalogie des Noms{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+{% endblock %}
+
+{% block base_style %}
+  body { overflow-y: auto; }
+
+  .stats-container {
+    max-width: 1400px; margin: 0 auto;
+    padding: 2rem 2rem 4rem; width: 100%;
+  }
+
+  /* ── Header ── */
+  .stats-header { margin-bottom: 2rem; }
+  .overline {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .62rem; letter-spacing: .32em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: .5rem;
+  }
+  .stats-header h1 {
+    font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 700;
+    color: var(--ink); line-height: 1.1; margin-bottom: .4rem;
+  }
+  .stats-header h1 em { color: var(--gold-light); font-style: italic; }
+  .stats-header p { color: var(--text-muted); font-size: .9rem; font-style: italic; }
+
+  /* ── States ── */
+  .loading-label {
+    text-align: center; padding: 2rem; color: var(--text-muted);
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .72rem; letter-spacing: .2em; text-transform: uppercase;
+  }
+  .error-box {
+    background: rgba(192,80,58,.07); border: 1px solid rgba(192,80,58,.25);
+    color: #b03a22; padding: .8rem 1rem;
+    font-family: 'Josefin Sans', sans-serif; font-size: .78rem;
+    display: none; margin-bottom: 1.5rem;
+  }
+
+  /* ── Section ── */
+  .stats-section {
+    background: var(--white); border: 1px solid var(--border);
+    margin-bottom: 2rem; padding: 1.8rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,.04);
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif; font-size: 1.35rem; font-weight: 700;
+    color: var(--ink); margin-bottom: 1.2rem;
+    padding-bottom: .7rem; border-bottom: 2px solid var(--border-gold);
+  }
+  .subsection-title {
+    font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700;
+    color: var(--ink); margin: 1.4rem 0 .8rem;
+  }
+
+  /* ── Summary cards ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem; margin-bottom: 1.5rem;
+  }
+  .stat-card {
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 1.2rem; text-align: center;
+  }
+  .stat-card .label {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .68rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: .4rem;
+  }
+  .stat-card .value {
+    font-family: 'Playfair Display', serif; font-size: 2rem;
+    font-weight: 700; color: var(--gold);
+  }
+
+  /* ── Table ── */
+  .table-wrapper { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  thead { background: var(--bg); border-bottom: 2px solid var(--border); }
+  th {
+    text-align: left; padding: .72rem .8rem;
+    font-family: 'Josefin Sans', sans-serif; font-weight: 400;
+    font-size: .66rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  td { padding: .72rem .8rem; border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: var(--bg); }
+
+  /* ── Chart ── */
+  .chart-container { position: relative; height: 350px; margin-bottom: 1.5rem; }
+
+  @media (max-width: 768px) {
+    .stats-container { padding: 1rem 1rem 3rem; }
+    .stats-header h1 { font-size: 1.6rem; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .chart-container { height: 250px; }
+  }
+{% endblock %}
+
+{% block body %}
+<div class="stats-container">
+
+  <div class="stats-header">
+    <p class="overline">Onomastique · Analyse des données</p>
+    <h1>Statistiques des <em>Origines</em></h1>
+    <p>Répartitions par pays, régions et départements · données en cache</p>
+  </div>
+
+  <div id="error-box" class="error-box"></div>
+  <div id="loading" class="loading-label">Chargement des statistiques…</div>
+
+  <div id="content" style="display:none">
+
+    <!-- Vue d'ensemble -->
+    <div class="stats-section">
+      <h2 class="section-title">Vue d'ensemble</h2>
+      <div class="cards-grid">
+        <div class="stat-card">
+          <div class="label">Origines en cache</div>
+          <div class="value" id="total-origins">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Origines uniques</div>
+          <div class="value" id="total-unique">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Pays détectés</div>
+          <div class="value" id="total-countries">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Avec trace de France</div>
+          <div class="value" id="france-count">-</div>
+          <div class="label" style="margin-top:.5rem">(<span id="france-pct">0</span>%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Répartition par pays -->
+    <div class="stats-section">
+      <h2 class="section-title">Répartition par pays</h2>
+      <div class="chart-container">
+        <canvas id="countries-chart"></canvas>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Pays / Zone</th>
+              <th style="text-align:right">Occurrences</th>
+            </tr>
+          </thead>
+          <tbody id="countries-table">
+            <tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Chargement…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- France -->
+    <div class="stats-section">
+      <h2 class="section-title">France · Analyse détaillée</h2>
+
+      <h3 class="subsection-title">Répartition par catégorie</h3>
+      <div class="table-wrapper" style="margin-bottom:1.8rem">
+        <table>
+          <thead><tr><th>Catégorie</th><th style="text-align:right">Matchs</th></tr></thead>
+          <tbody id="france-categories-table">
+            <tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Chargement…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="subsection-title">Top régions / provinces historiques</h3>
+      <div class="table-wrapper" style="margin-bottom:1.8rem">
+        <table>
+          <thead><tr><th>Région</th><th style="text-align:right">Occurrences</th></tr></thead>
+          <tbody id="france-regions-table">
+            <tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Chargement…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="subsection-title">Top départements / villes</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>Département / Ville</th><th style="text-align:right">Occurrences</th></tr></thead>
+          <tbody id="france-departments-table">
+            <tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Chargement…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let countriesChart = null;
+
+  async function loadStats() {
+    try {
+      const r = await fetch('/api/stats');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      renderStats(await r.json());
+    } catch (err) {
+      showError(`Erreur lors du chargement : ${err.message}`);
+    }
+  }
+
+  function showError(msg) {
+    const box = document.getElementById('error-box');
+    box.textContent = msg; box.style.display = 'block';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+  }
+
+  function renderStats(data) {
+    document.getElementById('total-origins').textContent   = data.total_origins || 0;
+    document.getElementById('total-unique').textContent    = data.total_unique_origins || 0;
+    document.getElementById('total-countries').textContent = data.countries?.length || 0;
+
+    const fr = data.france_stats || {};
+    document.getElementById('france-count').textContent = fr.total_with_france || 0;
+    document.getElementById('france-pct').textContent   = (fr.percentage || '0%').replace('%', '');
+
+    renderCountriesChart(data.countries || []);
+    renderCountriesTable(data.countries || []);
+    renderTable('france-categories-table',  fr.categories  || [], 'category', 'count');
+    renderTable('france-regions-table',     fr.regions     || [], 'region',   'count');
+    renderTable('france-departments-table', fr.departments || [], 'dept',     'count');
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+  }
+
+  function renderCountriesChart(countries) {
+    const top = countries.slice(0, 15);
+    const ctx = document.getElementById('countries-chart');
+    if (!ctx) return;
+    if (countriesChart) countriesChart.destroy();
+    countriesChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: top.map(c => c.country),
+        datasets: [{
+          label: 'Occurrences',
+          data:  top.map(c => c.count),
+          backgroundColor: 'rgba(184,135,11,0.68)',
+          borderColor: '#b8870b', borderWidth: 1, borderRadius: 2,
+        }],
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true } },
+      },
+    });
+  }
+
+  function renderCountriesTable(countries) {
+    const tbody = document.getElementById('countries-table');
+    tbody.innerHTML = '';
+    if (!countries?.length) {
+      tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Aucune donnée</td></tr>';
+      return;
+    }
+    countries.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${c.country}</td><td style="text-align:right;font-weight:600">${c.count}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderTable(tableId, items, labelKey, countKey) {
+    const tbody = document.getElementById(tableId);
+    tbody.innerHTML = '';
+    if (!items?.length) {
+      tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Aucune donnée</td></tr>';
+      return;
+    }
+    items.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${item[labelKey] || '(inconnu)'}</td><td style="text-align:right;font-weight:600">${item[countKey] || 0}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', loadStats);
+</script>
+{% endblock %}

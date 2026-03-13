@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+
+{% block title %}Liste · Généalogie des Noms{% endblock %}
+
+{% block base_style %}
+  body { overflow-y: auto; }
+
+  /* ─── Page layout ─── */
+  .page-wrap {
+    max-width: 1280px; margin: 0 auto;
+    padding: 2rem 1.8rem 4rem;
+  }
+
+  /* ─── Page header ─── */
+  .page-header { margin-bottom: 2rem; }
+  .overline {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .62rem; letter-spacing: .32em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: .5rem;
+  }
+  .page-header h1 {
+    font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 700;
+    color: var(--ink); line-height: 1.1;
+  }
+  .page-header h1 em { color: var(--gold-light); font-style: italic; }
+
+  /* ─── Controls bar ─── */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: .8rem; align-items: center;
+    margin-bottom: 1.6rem;
+  }
+
+  /* Tabs */
+  .mode-tabs { display: flex; border: 1px solid var(--border-gold); overflow: hidden; }
+  .mode-tab {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .62rem; letter-spacing: .18em; text-transform: uppercase;
+    background: var(--white); border: none; border-right: 1px solid var(--border-gold);
+    padding: .5rem 1rem; color: var(--text-muted);
+    cursor: pointer; transition: all .18s;
+  }
+  .mode-tab:last-child { border-right: none; }
+  .mode-tab:hover { background: rgba(184,135,11,0.05); color: var(--gold-light); }
+  .mode-tab.active { background: var(--gold); color: #fff; }
+
+  /* Search input */
+  .filter-wrap {
+    flex: 1; min-width: 220px; max-width: 380px;
+    display: flex; border: 1px solid var(--border-gold);
+    background: var(--white); overflow: hidden;
+    transition: box-shadow .2s, border-color .2s;
+  }
+  .filter-wrap:focus-within { box-shadow: 0 0 0 3px rgba(184,135,11,0.1); border-color: var(--gold-light); }
+  #filter-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    padding: .5rem .9rem;
+    font-family: 'Playfair Display', serif; font-size: 1rem;
+    color: var(--ink);
+  }
+  #filter-input::placeholder { color: var(--text-muted); font-style: italic; }
+
+  /* Count */
+  .count-label {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .63rem; letter-spacing: .08em; color: var(--text-muted);
+    margin-left: auto;
+  }
+
+  /* ─── Grid ─── */
+  .names-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+  .name-card {
+    background: var(--white); padding: 1.1rem 1.2rem;
+    display: flex; flex-direction: column; gap: .35rem;
+    cursor: pointer; transition: background .15s;
+    text-decoration: none; color: inherit;
+    position: relative;
+  }
+  .name-card:hover { background: rgba(184,135,11,0.04); }
+  .card-name {
+    font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 700;
+    color: var(--ink); line-height: 1.1;
+  }
+  .card-geo {
+    display: inline-flex; align-items: center; gap: .28rem;
+    font-family: 'Josefin Sans', sans-serif; font-size: .6rem; font-weight: 300;
+    letter-spacing: .1em; color: var(--gold);
+  }
+  .geo-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+  .card-snippet {
+    font-size: .82rem; line-height: 1.6; color: var(--text-sec);
+    font-style: italic; display: -webkit-box; -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-no-origin {
+    font-family: 'Josefin Sans', sans-serif; font-size: .6rem;
+    letter-spacing: .06em; color: var(--text-muted); font-style: normal;
+    margin-top: auto;
+  }
+  .card-map-link {
+    font-family: 'Josefin Sans', sans-serif; font-size: .6rem; font-weight: 300;
+    letter-spacing: .12em; text-transform: uppercase;
+    color: var(--gold); position: absolute; bottom: .8rem; right: .9rem;
+    opacity: 0; transition: opacity .15s;
+  }
+  .name-card:hover .card-map-link { opacity: 1; }
+
+  /* ─── Loader / sentinel ─── */
+  .load-sentinel { height: 48px; display: flex; align-items: center; justify-content: center; }
+  .spinner {
+    width: 22px; height: 22px;
+    border: 2px solid rgba(184,135,11,0.15); border-top-color: var(--gold);
+    border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Empty state */
+  .empty-state {
+    grid-column: 1/-1; padding: 4rem 2rem; text-align: center;
+  }
+  .empty-state p {
+    font-family: 'Josefin Sans', sans-serif; font-size: .75rem;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--text-muted);
+  }
+{% endblock %}
+
+{% block body %}
+<div class="page-wrap">
+  <div class="page-header">
+    <p class="overline">Onomastique · Répertoire</p>
+    <h1>Liste des <em>Noms</em></h1>
+  </div>
+
+  <div class="controls">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="nom" onclick="setMode('nom')">Noms de famille</button>
+      <button class="mode-tab" data-mode="prenom" onclick="setMode('prenom')">Prénoms</button>
+    </div>
+    <div class="filter-wrap">
+      <input type="text" id="filter-input" placeholder="Filtrer…" autocomplete="off" spellcheck="false">
+    </div>
+    <span class="count-label" id="count-label">—</span>
+  </div>
+
+  <div class="names-grid" id="names-grid"></div>
+  <div class="load-sentinel" id="load-sentinel"><div class="spinner"></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentMode = 'nom';
+let currentPage = 1;
+let totalPages  = 1;
+let isLoading   = false;
+let filterQuery = '';
+let filterTimer = null;
+
+const grid     = document.getElementById('names-grid');
+const sentinel = document.getElementById('load-sentinel');
+const countLbl = document.getElementById('count-label');
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  document.getElementById('filter-input').placeholder =
+    mode === 'prenom' ? 'Filtrer les prénoms…' : 'Filtrer les noms…';
+  // Update page title heading
+  document.querySelector('.page-header h1').innerHTML =
+    mode === 'prenom' ? 'Liste des <em>Prénoms</em>' : 'Liste des <em>Noms</em>';
+  resetAndLoad();
+}
+
+function resetAndLoad() {
+  currentPage = 1; totalPages = 1;
+  grid.innerHTML = '';
+  sentinel.style.display = 'flex';
+  loadPage();
+}
+
+async function loadPage() {
+  if (isLoading || currentPage > totalPages) { sentinel.style.display = 'none'; return; }
+  isLoading = true;
+  const endpoint = currentMode === 'prenom' ? '/api/prenoms-list' : '/api/names-list';
+  const params = new URLSearchParams({ page: currentPage, per_page: 60 });
+  if (filterQuery) params.set('q', filterQuery);
+  try {
+    const r = await fetch(`${endpoint}?${params}`);
+    const d = await r.json();
+    totalPages = d.pages;
+    countLbl.textContent = d.total
+      ? `${d.total} ${currentMode === 'prenom' ? 'prénoms' : 'noms'}`
+      : 'Aucun résultat';
+    renderCards(d.items);
+    currentPage++;
+    if (currentPage > totalPages) sentinel.style.display = 'none';
+  } catch(e) {
+    sentinel.style.display = 'none';
+  } finally {
+    isLoading = false;
+  }
+}
+
+const FLAGS = {
+  'France':'🇫🇷','Allemagne':'🇩🇪','Espagne':'🇪🇸','Portugal':'🇵🇹','Italie':'🇮🇹',
+  'Grèce':'🇬🇷','Royaume-Uni':'🇬🇧','Irlande':'🇮🇪','Belgique/France':'🇧🇪',
+  'Norvège/Suède':'🇸🇪','Norvège':'🇳🇴','Suède':'🇸🇪','Danemark':'🇩🇰',
+  'Pays-Bas':'🇳🇱','Suisse':'🇨🇭','Autriche':'🇦🇹',"Europe de l'Est":'🇵🇱',
+  'Russie':'🇷🇺','Pologne':'🇵🇱','Hongrie':'🇭🇺','Proche-Orient':'🕌',
+  'Israël':'🇮🇱','Monde arabe':'🌙','Maghreb':'🇲🇦','Turquie':'🇹🇷',
+  'Afrique':'🌍','Chine':'🇨🇳','Québec':'🍁','Canada':'🇨🇦',
+};
+
+function renderCards(items) {
+  if (!items.length && currentPage === 1) {
+    grid.innerHTML = '<div class="empty-state"><p>Aucun résultat trouvé</p></div>';
+    return;
+  }
+  items.forEach(item => {
+    const geo = item.geo;
+    const flag = geo ? (FLAGS[geo.country] || '🌐') : '';
+    const geoHtml = geo
+      ? `<span class="card-geo"><span class="geo-dot"></span>${flag} ${geo.label}</span>`
+      : '';
+    const bodyHtml = item.snippet
+      ? `<p class="card-snippet">${escHtml(item.snippet)}</p>`
+      : `<p class="card-no-origin">Origine non référencée</p>`;
+    const mapUrl = `/?search=${encodeURIComponent(item.name)}${currentMode === 'prenom' ? '&mode=prenom' : ''}`;
+    const card = document.createElement('a');
+    card.className = 'name-card';
+    card.href = mapUrl;
+    card.innerHTML = `
+      <div class="card-name">${escHtml(item.name)}</div>
+      ${geoHtml}
+      ${bodyHtml}
+      <span class="card-map-link">→ carte</span>`;
+    grid.appendChild(card);
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── Infinite scroll ───
+const observer = new IntersectionObserver(entries => {
+  if (entries[0].isIntersecting) loadPage();
+}, { rootMargin: '200px' });
+observer.observe(sentinel);
+
+// ─── Filter ───
+document.getElementById('filter-input').addEventListener('input', e => {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => {
+    filterQuery = e.target.value.trim();
+    resetAndLoad();
+  }, 280);
+});
+
+// ─── URL param pre-mode ───
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.get('mode') === 'prenom') setMode('prenom');
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Généalogie des Noms{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Josefin+Sans:wght@300;400&display=swap" rel="stylesheet">
+  {% block head_extra %}{% endblock %}
+  <style>
+    :root {
+      --ink:           #1c1410;
+      --bg:            #f7f5f1;
+      --white:         #ffffff;
+      --gold:          #b8870b;
+      --gold-light:    #c9973a;
+      --gold-pale:     #d4a843;
+      --rust:          #c05038;
+      --teal:          #2a7a7a;
+      --border:        rgba(0,0,0,0.09);
+      --border-gold:   rgba(184,135,11,0.38);
+      --text-muted:    rgba(28,20,16,0.42);
+      --text-sec:      rgba(28,20,16,0.62);
+      --nav-h:         48px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%; background: var(--bg); color: var(--ink);
+      font-family: 'EB Garamond', Georgia, serif;
+    }
+
+    /* ─── Top nav ─── */
+    .top-nav {
+      height: var(--nav-h);
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 1.6rem;
+      gap: 2.2rem;
+      box-shadow: 0 1px 8px rgba(0,0,0,0.05);
+      position: sticky; top: 0; z-index: 1000;
+    }
+    .nav-brand {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem; font-weight: 700;
+      color: var(--ink); text-decoration: none;
+      white-space: nowrap; margin-right: .4rem;
+    }
+    .nav-brand em { color: var(--gold-light); font-style: italic; }
+    .nav-links { display: flex; gap: 0; }
+    .nav-link {
+      font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+      font-size: .62rem; letter-spacing: .22em; text-transform: uppercase;
+      color: var(--text-muted); text-decoration: none;
+      padding: .45rem .9rem;
+      border-bottom: 2px solid transparent;
+      transition: color .18s, border-color .18s;
+      white-space: nowrap;
+    }
+    .nav-link:hover { color: var(--gold-light); }
+    .nav-link.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    {% block base_style %}{% endblock %}
+  </style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a class="nav-brand" href="/">Généalogie des <em>Noms</em></a>
+  <div class="nav-links">
+    <a class="nav-link {% if request.path == '/reseau' %}active{% endif %}" href="/reseau">Réseau</a>
+    <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/">Carte</a>
+    <a class="nav-link {% if request.path == '/liste' %}active{% endif %}" href="/liste">Liste</a>
+    <a class="nav-link {% if request.path == '/aleatoire' %}active{% endif %}" href="/aleatoire">Aléatoire</a>
+    <a class="nav-link {% if request.path == '/statistiques' %}active{% endif %}" href="/statistiques">Statistiques</a>
+    <a class="nav-link {% if request.path == '/repartition' %}active{% endif %}" href="/repartition">Répartition</a>
+  </div>
+</nav>
+
+{% block body %}{% endblock %}
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

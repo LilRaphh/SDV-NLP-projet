@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Généalogie des Noms · Carte Mondiale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Josefin+Sans:wght@300;400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    :root {
+      --ink:         #1c1410;
+      --bg:          #f7f5f1;
+      --white:       #ffffff;
+      --gold:        #b8870b;
+      --gold-light:  #c9973a;
+      --rust:        #c05038;
+      --teal:        #2a7a7a;
+      --border:      rgba(0,0,0,0.09);
+      --border-gold: rgba(184,135,11,0.38);
+      --text-muted:  rgba(28,20,16,0.42);
+      --text-sec:    rgba(28,20,16,0.62);
+      --nav-h:       48px;
+      --bar-h:       64px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'EB Garamond', Georgia, serif; display: flex; flex-direction: column; }
+
+    /* ── Nav ── */
+    .top-nav {
+      height: var(--nav-h); background: var(--white);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 1.6rem; gap: 2rem;
+      box-shadow: 0 1px 8px rgba(0,0,0,.05); flex-shrink: 0; z-index: 1000;
+    }
+    .nav-brand { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+    .nav-brand em { color: var(--gold-light); font-style: italic; }
+    .nav-links { display: flex; gap: 0; }
+    .nav-link { font-family: 'Josefin Sans', sans-serif; font-weight: 300; font-size: .62rem; letter-spacing: .22em; text-transform: uppercase; color: var(--text-muted); text-decoration: none; padding: .45rem .9rem; border-bottom: 2px solid transparent; transition: color .18s, border-color .18s; white-space: nowrap; }
+    .nav-link:hover { color: var(--gold-light); }
+    .nav-link.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    /* ── Search bar ── */
+    .search-bar {
+      height: var(--bar-h); background: var(--white);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 1.6rem; gap: 1.2rem;
+      box-shadow: 0 2px 14px rgba(0,0,0,.07); flex-shrink: 0; z-index: 900;
+    }
+
+    .mode-tabs { display: flex; flex-shrink: 0; border-right: 1px solid var(--border); padding-right: 1.2rem; gap: 0; }
+    .tab {
+      font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+      font-size: .6rem; letter-spacing: .2em; text-transform: uppercase;
+      background: none; border: none; border-bottom: 2px solid transparent;
+      padding: .5rem .85rem .42rem; margin-bottom: -1px;
+      color: var(--text-muted); cursor: pointer; transition: all .18s; white-space: nowrap;
+    }
+    .tab:hover { color: var(--gold-light); }
+    .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    .input-wrap {
+      flex: 1; max-width: 560px;
+      display: flex; border: 1px solid var(--border-gold);
+      overflow: hidden; transition: box-shadow .22s, border-color .22s;
+    }
+    .input-wrap:focus-within { box-shadow: 0 0 0 3px rgba(184,135,11,.1); border-color: var(--gold-light); }
+    #name-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      padding: .62rem 1rem;
+      font-family: 'Playfair Display', serif; font-size: 1.05rem;
+      color: var(--ink); letter-spacing: .04em;
+    }
+    #name-input::placeholder { color: var(--text-muted); font-style: italic; }
+    #search-btn {
+      background: var(--gold); border: none; padding: 0 1.3rem; color: #fff;
+      font-family: 'Josefin Sans', sans-serif; font-weight: 400;
+      font-size: .65rem; letter-spacing: .18em; text-transform: uppercase;
+      cursor: pointer; transition: background .18s; white-space: nowrap;
+    }
+    #search-btn:hover { background: var(--gold-light); }
+    #search-btn:disabled { opacity: .4; cursor: wait; }
+
+    #depth-select {
+      padding: .44rem .55rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: 'Josefin Sans', sans-serif;
+      font-size: .59rem; letter-spacing: .1em; text-transform: uppercase;
+      background: var(--bg); color: var(--text-muted);
+      cursor: pointer; outline: none; transition: border-color .18s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    #depth-select:focus { border-color: var(--gold-light); }
+
+    .bar-spinner {
+      width: 18px; height: 18px; flex-shrink: 0;
+      border: 2px solid rgba(184,135,11,.15); border-top-color: var(--gold);
+      border-radius: 50%; animation: spin .7s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #error-box {
+      font-family: 'Josefin Sans', sans-serif; font-size: .7rem; letter-spacing: .03em;
+      color: #b03a22; background: rgba(192,80,58,.07);
+      border: 1px solid rgba(192,80,58,.25); padding: .28rem .7rem;
+      display: none; white-space: nowrap;
+    }
+
+    .cache-info {
+      margin-left: auto; display: flex; align-items: center; gap: .5rem; flex-shrink: 0;
+      font-family: 'Josefin Sans', sans-serif; font-size: .6rem; font-weight: 300;
+      letter-spacing: .05em; color: var(--text-muted);
+    }
+    .cache-info button {
+      background: none; border: 1px solid var(--border); color: var(--gold);
+      padding: .15rem .45rem; font-family: inherit; font-size: .6rem; letter-spacing: .06em;
+      cursor: pointer; transition: all .18s;
+    }
+    .cache-info button:hover { background: rgba(184,135,11,.07); border-color: var(--gold); }
+
+    /* ── Map pane ── */
+    .map-pane { flex: 1; position: relative; }
+    #world-map { width: 100%; height: 100%; background: #e8e8e4; }
+    #arc-canvas { position: absolute; inset: 0; pointer-events: none; z-index: 400; }
+
+    /* Placeholder */
+    .map-ph {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: .9rem;
+      pointer-events: none; z-index: 5;
+    }
+    .map-ph-icon { font-size: 3.5rem; opacity: .1; }
+    .map-ph-txt {
+      font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+      font-size: .7rem; letter-spacing: .3em; text-transform: uppercase;
+      color: rgba(28,20,16,.18);
+    }
+
+    /* ── Floating result card ── */
+    .float-card {
+      position: absolute; top: 1.4rem; left: 1.4rem; z-index: 600;
+      width: 340px; max-height: calc(100% - 2.8rem);
+      background: rgba(255,255,255,.97); border: 1px solid var(--border-gold);
+      box-shadow: 0 8px 36px rgba(0,0,0,.15);
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    .fc-header {
+      padding: 1rem 1.1rem .85rem; border-bottom: 1px solid var(--border);
+      background: var(--bg); flex-shrink: 0;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem;
+    }
+    .fc-overline {
+      font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+      font-size: .58rem; letter-spacing: .28em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: .3rem;
+    }
+    .fc-name { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; color: var(--ink); line-height: 1.1; }
+    .fc-close {
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 1rem; line-height: 1; padding: .1rem; transition: color .15s; flex-shrink: 0;
+    }
+    .fc-close:hover { color: var(--gold); }
+    .fc-body { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: rgba(184,135,11,.2) transparent; }
+
+    .fc-section { padding: .9rem 1.1rem; border-bottom: 1px solid var(--border); }
+    .fc-section:last-child { border-bottom: none; }
+
+    .geo-badge {
+      display: inline-flex; align-items: center; gap: .3rem;
+      font-family: 'Josefin Sans', sans-serif; font-size: .63rem; font-weight: 300;
+      letter-spacing: .1em; color: var(--gold);
+      background: rgba(184,135,11,.08); border: 1px solid rgba(184,135,11,.2);
+      padding: .14rem .5rem; margin-bottom: .6rem;
+    }
+    .geo-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+    .origin-text { font-size: .86rem; line-height: 1.76; color: var(--text-sec); font-style: italic; }
+    .read-more { color: var(--gold); cursor: pointer; font-style: normal; }
+    .read-more:hover { text-decoration: underline; }
+    .kw-list { display: flex; flex-wrap: wrap; gap: .28rem; margin-top: .6rem; }
+    .kw-tag {
+      font-family: 'Josefin Sans', sans-serif; font-size: .58rem; letter-spacing: .1em;
+      text-transform: uppercase; background: rgba(184,135,11,.07);
+      border: 1px solid rgba(184,135,11,.18); color: var(--gold); padding: .1rem .42rem;
+    }
+    .source-link {
+      display: none; margin-top: .5rem;
+      font-family: 'Josefin Sans', sans-serif; font-size: .62rem; letter-spacing: .08em;
+      color: var(--gold); text-decoration: none;
+    }
+    .source-link:hover { text-decoration: underline; }
+
+    .similar-label {
+      font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+      font-size: .58rem; letter-spacing: .26em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: .5rem;
+    }
+    .sim-item {
+      display: flex; align-items: center; gap: .55rem;
+      padding: .35rem .5rem; cursor: pointer;
+      border: 1px solid transparent; transition: all .18s;
+    }
+    .sim-item:hover, .sim-item.active { background: rgba(184,135,11,.05); border-color: rgba(184,135,11,.2); }
+    .sim-flag { font-size: .88rem; flex-shrink: 0; width: 20px; text-align: center; }
+    .sim-name { font-family: 'Playfair Display', serif; font-size: .9rem; color: var(--ink); flex: 1; line-height: 1.2; }
+    .sim-geo-s { font-family: 'Josefin Sans', sans-serif; font-size: .57rem; font-weight: 300; color: var(--text-muted); letter-spacing: .03em; }
+    .sim-bar { width: 44px; height: 2px; background: rgba(0,0,0,.08); flex-shrink: 0; }
+    .sim-fill { height: 100%; background: linear-gradient(to right, var(--teal), var(--gold)); }
+    .sim-pct { font-family: 'Josefin Sans', sans-serif; font-size: .63rem; font-weight: 300; color: var(--gold); width: 26px; text-align: right; flex-shrink: 0; }
+
+    /* ── Map legend ── */
+    .map-legend {
+      position: absolute; bottom: 1.4rem; right: 1.3rem; z-index: 500;
+      background: rgba(255,255,255,.94); border: 1px solid var(--border);
+      padding: .6rem .9rem;
+      font-family: 'Josefin Sans', sans-serif; font-size: .62rem; font-weight: 300;
+      letter-spacing: .06em; color: var(--text-sec);
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+    }
+    .leg-row { display: flex; align-items: center; gap: .4rem; margin-bottom: .28rem; }
+    .leg-row:last-child { margin-bottom: 0; }
+    .leg-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Leaflet overrides ── */
+    .leaflet-popup-content-wrapper { background: rgba(255,255,255,.98) !important; border: 1px solid rgba(184,135,11,.32) !important; border-radius: 2px !important; box-shadow: 0 8px 32px rgba(0,0,0,.14) !important; color: var(--ink) !important; font-family: 'EB Garamond', serif !important; }
+    .leaflet-popup-tip { background: rgba(255,255,255,.98) !important; }
+    .leaflet-popup-close-button { color: var(--gold) !important; }
+    .popup-name { font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 700; color: var(--gold-light); margin-bottom: .28rem; }
+    .popup-geo { font-family: 'Josefin Sans', sans-serif; font-size: .62rem; font-weight: 300; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); margin-bottom: .4rem; }
+    .popup-origin { font-size: .88rem; line-height: 1.62; color: var(--text-sec); font-style: italic; max-width: 280px; }
+    .popup-score { margin-top: .4rem; font-family: 'Josefin Sans', sans-serif; font-size: .62rem; font-weight: 300; letter-spacing: .1em; color: var(--gold); }
+    .popup-link { display: inline-block; margin-top: .4rem; font-family: 'Josefin Sans', sans-serif; font-size: .62rem; letter-spacing: .08em; color: var(--gold); text-decoration: none; }
+    .popup-link:hover { text-decoration: underline; }
+
+    @media (max-width: 640px) {
+      .mode-tabs, .cache-info { display: none; }
+      .float-card { width: calc(100vw - 2.8rem); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ── -->
+<nav class="top-nav">
+  <a class="nav-brand" href="/">Généalogie des <em>Noms</em></a>
+  <div class="nav-links">
+    <a class="nav-link {% if request.path == '/reseau' %}active{% endif %}" href="/reseau">Réseau</a>
+    <a class="nav-link active" href="/">Carte</a>
+    <a class="nav-link" href="/liste">Liste</a>
+    <a class="nav-link" href="/aleatoire">Aléatoire</a>
+    <a class="nav-link" href="/statistiques">Statistiques</a>
+    <a class="nav-link" href="/repartition">Répartition</a>
+
+  </div>
+</nav>
+
+<!-- ── Search bar ── -->
+<div class="search-bar">
+  <div class="mode-tabs">
+    <button class="tab active" data-mode="nom" onclick="setMode('nom')">Noms de famille</button>
+    <button class="tab" data-mode="prenom" onclick="setMode('prenom')">Prénoms</button>
+  </div>
+  <div class="input-wrap">
+    <input type="text" id="name-input" placeholder="Dupont, Martin, Colnot…" autocomplete="off" spellcheck="false">
+    <button id="search-btn" onclick="doSearch()">Chercher</button>
+  </div>
+  <select id="depth-select">
+    <option value="1">1er degré</option>
+    <option value="2">2e degré</option>
+    <option value="3">3e degré</option>
+  </select>
+  <div class="bar-spinner" id="spinner"></div>
+  <div id="error-box"></div>
+  <div class="cache-info">
+    <span id="cache-info">Chargement…</span>
+    <button id="refresh-btn" onclick="refreshCache()" title="Actualiser le cache">↻</button>
+  </div>
+</div>
+
+<!-- ── Map pane ── -->
+<div class="map-pane" id="map-pane">
+  <div id="world-map"></div>
+  <canvas id="arc-canvas"></canvas>
+
+  <!-- Placeholder -->
+  <div class="map-ph" id="map-ph">
+    <div class="map-ph-icon">🗺</div>
+    <p class="map-ph-txt">Entrez un nom pour explorer sa carte</p>
+  </div>
+
+  <!-- Floating result card -->
+  <div class="float-card" id="float-card">
+    <div class="fc-header">
+      <div>
+        <p class="fc-overline" id="origin-block-title">Origine du nom</p>
+        <div class="fc-name" id="res-name"></div>
+      </div>
+      <button class="fc-close" onclick="document.getElementById('float-card').style.display='none'" title="Fermer">✕</button>
+    </div>
+    <div class="fc-body">
+      <div class="fc-section">
+        <div class="geo-badge"><span class="geo-dot"></span><span id="res-geo-label"></span></div>
+        <div class="origin-text" id="res-origin-text"></div>
+        <div id="res-origin-detail" style="font-size:.82rem;color:#666;margin-top:.3em;font-style:italic"></div>
+        <div class="kw-list" id="res-keywords"></div>
+        <a class="source-link" id="res-link" href="#" target="_blank">→ source</a>
+      </div>
+      <div class="fc-section">
+        <p class="similar-label" id="similar-block-title">Noms les plus proches</p>
+        <div id="similar-scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="map-legend" id="map-legend">
+    <div class="leg-row"><span class="leg-dot" style="background:#c9973a"></span>Nom recherché</div>
+    <div class="leg-row"><span class="leg-dot" style="background:#c05038"></span>Très proche (&gt;75%)</div>
+    <div class="leg-row"><span class="leg-dot" style="background:#2a7a7a"></span>Proche (55–75%)</div>
+    <div class="leg-row"><span class="leg-dot" style="background:#9090a8"></span>Distant (&lt;55%)</div>
+  </div>
+</div>
+
+<script>
+// ── Globals ──
+let leafMap = null, markersLayer = null;
+let arcCanvas = null, arcCtx = null;
+let currentMapData = null;
+let currentMode  = 'nom';
+let currentDepth = 1;
+
+const DEPTH_COLORS = { 2: '#6b4f8a', 3: '#3d7a5a' };
+const DEPTH_SIZES  = { 2: 20, 3: 16 };
+const DEPTH_ALPHA  = { 2: 0.70, 3: 0.50 };
+
+function updateLegend(depth) {
+  const leg = document.getElementById('map-legend');
+  let html = `
+    <div class="leg-row"><span class="leg-dot" style="background:#c9973a"></span>Nom recherché</div>
+    <div class="leg-row"><span class="leg-dot" style="background:#c05038"></span>Très proche (&gt;75%)</div>
+    <div class="leg-row"><span class="leg-dot" style="background:#2a7a7a"></span>Proche (55–75%)</div>
+    <div class="leg-row"><span class="leg-dot" style="background:#9090a8"></span>Distant (&lt;55%)</div>`;
+  if (depth >= 2)
+    html += `<div class="leg-row"><span class="leg-dot" style="background:#6b4f8a"></span>2e degré</div>`;
+  if (depth >= 3)
+    html += `<div class="leg-row"><span class="leg-dot" style="background:#3d7a5a"></span>3e degré</div>`;
+  leg.innerHTML = html;
+}
+
+document.getElementById('depth-select').addEventListener('change', function () {
+  currentDepth = parseInt(this.value);
+  const nom = document.getElementById('name-input').value.trim();
+  if (nom) doSearch();
+});
+
+// ── Mode switching ──
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  const isPrenom = mode === 'prenom';
+  document.getElementById('name-input').placeholder         = isPrenom ? 'Marie, Pierre, Camille…' : 'Dupont, Martin, Colnot…';
+  document.getElementById('origin-block-title').textContent = isPrenom ? 'Signification du prénom' : 'Origine du nom';
+  document.getElementById('similar-block-title').textContent= isPrenom ? 'Prénoms les plus proches' : 'Noms les plus proches';
+  document.getElementById('float-card').style.display = 'none';
+  hideError();
+  loadCacheStatus();
+  document.getElementById('name-input').focus();
+}
+
+// ── Leaflet init ──
+function initLeaflet() {
+  if (leafMap) return;
+  leafMap = L.map('world-map', {
+    center: [30, 12], zoom: 2, minZoom: 1, maxZoom: 7,
+    zoomControl: true, worldCopyJump: true, attributionControl: false,
+  });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    subdomains: 'abcd', maxZoom: 19,
+  }).addTo(leafMap);
+  L.control.attribution({ prefix: '©CARTO', position: 'bottomleft' }).addTo(leafMap);
+  markersLayer = L.layerGroup().addTo(leafMap);
+
+  arcCanvas = document.getElementById('arc-canvas');
+  arcCtx    = arcCanvas.getContext('2d');
+  syncCanvas();
+  leafMap.on('move zoom resize', () => { syncCanvas(); if (currentMapData) drawAllArcs(); });
+}
+
+function syncCanvas() {
+  const p = document.getElementById('map-pane');
+  arcCanvas.width  = p.clientWidth;
+  arcCanvas.height = p.clientHeight;
+}
+
+// ── Markers ──
+function makeIcon(color, sz, isMain) {
+  const r = sz / 2;
+  const ring = isMain ? `<circle cx="${r}" cy="${r}" r="${r-2}" fill="none" stroke="${color}" stroke-width="1.8" opacity="0.45"/>` : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz+10}" viewBox="0 0 ${sz} ${sz+10}">
+    ${ring}
+    <circle cx="${r}" cy="${r}" r="${isMain ? r-5 : r-6}" fill="${color}" opacity=".88"/>
+    <circle cx="${r}" cy="${r}" r="${isMain ? r-8 : r-9}" fill="white" opacity=".35"/>
+    <line x1="${r}" y1="${sz-2}" x2="${r}" y2="${sz+8}" stroke="${color}" stroke-width="1.5" opacity=".6"/>
+  </svg>`;
+  return L.divIcon({ html: svg, className: '', iconSize: [sz, sz+10], iconAnchor: [r, sz+8], popupAnchor: [0, -(sz+8)] });
+}
+
+function scoreColor(s) {
+  if (s >= .75) return '#c05038';
+  if (s >= .55) return '#2a7a7a';
+  return '#9090a8';
+}
+
+// ── Arc drawing ──
+function ll2canvas(lat, lng) {
+  const p = leafMap.latLngToContainerPoint(L.latLng(lat, lng));
+  return [p.x, p.y];
+}
+
+function greatCirclePoints(from, to, steps = 60) {
+  const deg = Math.PI / 180;
+  const φ1 = from.lat * deg, λ1 = from.lng * deg;
+  const φ2 = to.lat   * deg, λ2 = to.lng   * deg;
+  const d = 2 * Math.asin(Math.sqrt(
+    Math.sin((φ2-φ1)/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin((λ2-λ1)/2)**2
+  ));
+  if (d < 1e-4) return [];
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const A = Math.sin((1-f)*d)/Math.sin(d), B = Math.sin(f*d)/Math.sin(d);
+    const x = A*Math.cos(φ1)*Math.cos(λ1) + B*Math.cos(φ2)*Math.cos(λ2);
+    const y = A*Math.cos(φ1)*Math.sin(λ1) + B*Math.cos(φ2)*Math.sin(λ2);
+    const z = A*Math.sin(φ1)              + B*Math.sin(φ2);
+    pts.push([Math.atan2(z,Math.sqrt(x*x+y*y))/deg, Math.atan2(y,x)/deg]);
+  }
+  return pts;
+}
+
+function drawArc(from, to, color, alpha) {
+  const pts = greatCirclePoints(from, to);
+  if (!pts.length) return;
+  const cp = pts.map(([lat,lng]) => ll2canvas(lat,lng));
+  arcCtx.save();
+  arcCtx.globalAlpha = alpha;
+  arcCtx.strokeStyle = color;
+  arcCtx.lineWidth = 1.5;
+  arcCtx.setLineDash([5, 4]);
+  arcCtx.beginPath();
+  arcCtx.moveTo(...cp[0]);
+  for (let i = 1; i < cp.length; i++) {
+    if (Math.abs(cp[i][0] - cp[i-1][0]) > 220) arcCtx.moveTo(...cp[i]);
+    else arcCtx.lineTo(...cp[i]);
+  }
+  arcCtx.stroke();
+  arcCtx.restore();
+}
+
+function drawAllArcs() {
+  if (!arcCtx || !currentMapData) return;
+  arcCtx.clearRect(0, 0, arcCanvas.width, arcCanvas.height);
+  const c = currentMapData.center;
+  if (!c.geo) return;
+  currentMapData.points.forEach(pt => {
+    if (pt.geo) drawArc(c.geo, pt.geo, scoreColor(pt.score), 0.42);
+  });
+}
+
+// ── Render map ──
+function renderMap(mapData) {
+  document.getElementById('map-ph').style.display = 'none';
+  initLeaflet();
+  markersLayer.clearLayers();
+  currentMapData = mapData;
+  const bounds = [];
+
+  const c = mapData.center;
+  if (c.geo) {
+    const ll = [c.geo.lat, c.geo.lng];
+    bounds.push(ll);
+    L.marker(ll, { icon: makeIcon('#c9973a', 36, true), zIndexOffset: 1000 })
+      .bindPopup(popupHtml(c, null), { maxWidth: 320 })
+      .addTo(markersLayer);
+  }
+
+  mapData.points.forEach(pt => {
+    if (!pt.geo) return;
+    const ll = [pt.geo.lat, pt.geo.lng];
+    bounds.push(ll);
+    L.marker(ll, { icon: makeIcon(scoreColor(pt.score), 26, false) })
+      .bindPopup(popupHtml(pt, pt.score), { maxWidth: 320 })
+      .on('click', () => activateSim(pt.name))
+      .addTo(markersLayer);
+  });
+
+  // ── Niveaux 2 et 3 ──
+  [mapData.points_l2 || [], mapData.points_l3 || []].forEach((pts, li) => {
+    const level  = li + 2;
+    const color  = DEPTH_COLORS[level];
+    const sz     = DEPTH_SIZES[level];
+    pts.forEach(pt => {
+      if (!pt.geo) return;
+      const ll = [pt.geo.lat, pt.geo.lng];
+      bounds.push(ll);
+      L.marker(ll, { icon: makeIcon(color, sz, false), opacity: DEPTH_ALPHA[level] })
+        .bindPopup(popupHtml(pt, pt.score), { maxWidth: 320 })
+        .addTo(markersLayer);
+    });
+  });
+
+  if (bounds.length > 1) leafMap.fitBounds(bounds, { padding: [55,55], maxZoom: 5, animate: true });
+  else if (bounds.length) leafMap.setView(bounds[0], 4, { animate: true });
+
+  setTimeout(drawAllArcs, 850);
+}
+
+function popupHtml(pt, score) {
+  const geo  = pt.geo ? `${pt.geo.label} — ${pt.geo.country}` : 'Origine indéterminée';
+  const orig = pt.origin_text
+    ? `<div class="popup-origin">${pt.origin_text}</div>`
+    : `<div class="popup-origin" style="opacity:.38">Aucune information disponible.</div>`;
+  let detHtml = '';
+  if (pt.detection && pt.detection.origin_detail) {
+    detHtml = `<div style="font-size:.8rem;color:#555;margin-top:.3em">${pt.detection.origin_detail}</div>`;
+  }
+  const sc = score !== null ? `<div class="popup-score">Similarité : ${Math.round(score*100)}%</div>` : '';
+  const lk = pt.url ? `<a class="popup-link" href="${pt.url}" target="_blank">→ source</a>` : '';
+  return `<div class="popup-name">${pt.name}</div><div class="popup-geo">📍 ${geo}</div>${orig}${detHtml}${sc}${lk}`;
+}
+
+// ── Render result card ──
+const FLAGS = {
+  'France':'🇫🇷','Allemagne':'🇩🇪','Espagne':'🇪🇸','Portugal':'🇵🇹','Italie':'🇮🇹',
+  'Grèce':'🇬🇷','Royaume-Uni':'🇬🇧','Irlande':'🇮🇪','Belgique/France':'🇧🇪',
+  'Norvège/Suède':'🇸🇪','Norvège':'🇳🇴','Suède':'🇸🇪','Danemark':'🇩🇰',
+  'Pays-Bas':'🇳🇱','Suisse':'🇨🇭','Autriche':'🇦🇹',"Europe de l'Est":'🇵🇱',
+  'Russie':'🇷🇺','Pologne':'🇵🇱','Hongrie':'🇭🇺','Proche-Orient':'🕌',
+  'Israël':'🇮🇱','Monde arabe':'🌙','Maghreb':'🇲🇦','Turquie':'🇹🇷',
+  'Afrique':'🌍','Chine':'🇨🇳','Québec':'🍁','Canada':'🇨🇦',
+};
+
+function renderSidebar(data) {
+  document.getElementById('res-name').textContent = data.query;
+  const geo = data.map.center.geo;
+  document.getElementById('res-geo-label').textContent = geo
+    ? `${geo.label} — ${geo.country}` : 'Origine indéterminée';
+
+  const el    = document.getElementById('res-origin-text');
+  const detEl = document.getElementById('res-origin-detail');
+  const txt   = data.origin.origin || '';
+  if (txt) {
+    if (txt.length > 480) {
+      const safe = txt.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
+      el.innerHTML = safe.slice(0,480) + `… <span class="read-more" onclick="this.parentElement.textContent=this.dataset.full" data-full="${safe}">[lire la suite]</span>`;
+    } else {
+      el.textContent = txt;
+    }
+    const det = data.origin.detection || {};
+    detEl.textContent = det.origin_detail || (det.origins_detected?.length ? 'Pays détectés : ' + det.origins_detected.join(', ') : '');
+  } else {
+    el.innerHTML = '<span style="opacity:.38">Aucune information disponible.</span>';
+    detEl.textContent = '';
+  }
+
+  const kwEl = document.getElementById('res-keywords');
+  kwEl.innerHTML = '';
+  (data.map.keywords || []).forEach(kw => {
+    const t = document.createElement('span'); t.className = 'kw-tag'; t.textContent = kw;
+    kwEl.appendChild(t);
+  });
+
+  const lk = document.getElementById('res-link');
+  if (data.origin.url) {
+    lk.style.display = 'inline-block';
+    lk.href = data.origin.url;
+    lk.textContent = currentMode === 'prenom' ? '→ signification-prenom.com' : '→ originenom.com';
+  } else {
+    lk.style.display = 'none';
+  }
+
+  const sc = document.getElementById('similar-scroll');
+  sc.innerHTML = '';
+  data.map.points.forEach(pt => {
+    const flag   = pt.geo ? (FLAGS[pt.geo.country] || '🌐') : '?';
+    const geoLbl = pt.geo ? pt.geo.label : '—';
+    const div = document.createElement('div');
+    div.className = 'sim-item'; div.dataset.name = pt.name;
+    div.innerHTML = `
+      <span class="sim-flag">${flag}</span>
+      <div style="flex:1;min-width:0">
+        <div class="sim-name">${pt.name}</div>
+        <div class="sim-geo-s">${geoLbl}</div>
+      </div>
+      <div class="sim-bar"><div class="sim-fill" style="width:${Math.round(pt.score*100)}%"></div></div>
+      <span class="sim-pct">${Math.round(pt.score*100)}%</span>`;
+    div.onclick = () => {
+      activateSim(pt.name);
+      if (pt.geo && leafMap) leafMap.flyTo([pt.geo.lat, pt.geo.lng], Math.max(leafMap.getZoom(), 3), { animate:true, duration:.6 });
+    };
+    sc.appendChild(div);
+  });
+
+  const card = document.getElementById('float-card');
+  card.style.display = 'flex';
+}
+
+function activateSim(name) {
+  document.querySelectorAll('.sim-item').forEach(el =>
+    el.classList.toggle('active', el.dataset.name === name));
+}
+
+// ── Search ──
+async function doSearch() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!name) return;
+  setLoading(true); hideError();
+  document.getElementById('float-card').style.display = 'none';
+  const endpoint = currentMode === 'prenom' ? '/api/search-prenom' : '/api/search';
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, depth: currentDepth }),
+    });
+    const d = await r.json();
+    if (d.error) { showError(d.error); return; }
+    renderSidebar(d);
+    renderMap(d.map);
+    updateLegend(currentDepth);
+    loadCacheStatus();
+  } catch(e) { showError('Impossible de contacter le serveur Flask.'); }
+  finally { setLoading(false); }
+}
+
+// ── Cache ──
+async function loadCacheStatus() {
+  const isPrenom = currentMode === 'prenom';
+  const endpoint = isPrenom ? '/api/prenom-cache-status' : '/api/cache-status';
+  const countKey = isPrenom ? 'prenoms_count' : 'names_count';
+  const label    = isPrenom ? 'prénoms' : 'noms';
+  try {
+    const r = await fetch(endpoint);
+    const d = await r.json();
+    document.getElementById('cache-info').textContent =
+      d[countKey] ? `${d[countKey]} ${label} · ${d.origins_count} origines` : 'Cache vide';
+  } catch { document.getElementById('cache-info').textContent = '—'; }
+}
+
+async function refreshCache() {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = true; btn.textContent = '…';
+  const endpoint = currentMode === 'prenom' ? '/api/refresh-prenom-cache' : '/api/refresh-cache';
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ max_pages: 10 }),
+    });
+    const d = await r.json();
+    document.getElementById('cache-info').textContent = `${d.total} éléments chargés ✓`;
+  } catch { document.getElementById('cache-info').textContent = 'Erreur réseau'; }
+  finally { btn.disabled = false; btn.textContent = '↻'; }
+}
+
+// ── UI helpers ──
+function setLoading(on) {
+  document.getElementById('spinner').style.display = on ? 'block' : 'none';
+  document.getElementById('search-btn').disabled = on;
+}
+function showError(m) { const e = document.getElementById('error-box'); e.textContent = m; e.style.display = 'block'; }
+function hideError()  { document.getElementById('error-box').style.display = 'none'; }
+
+document.getElementById('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+
+// ── URL params ──
+(function() {
+  const p = new URLSearchParams(location.search);
+  if (p.get('mode') === 'prenom') setMode('prenom');
+  const s = p.get('search');
+  if (s) {
+    document.getElementById('name-input').value = s;
+    setTimeout(doSearch, 120);
+  }
+})();
+
+initLeaflet();
+loadCacheStatus();
+</script>
+</body>
+</html>

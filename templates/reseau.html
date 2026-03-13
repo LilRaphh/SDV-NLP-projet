@@ -1,0 +1,558 @@
+{% extends "base.html" %}
+{% block title %}Réseau de parenté — Généalogie des Noms{% endblock %}
+
+{% block base_style %}
+.reseau-wrap {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--nav-h));
+}
+
+/* ── Toolbar ── */
+.reseau-toolbar {
+  padding: .7rem 1.4rem;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.mode-tabs {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.mode-tab {
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .6rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  padding: .4rem .85rem;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  transition: background .15s, color .15s;
+}
+.mode-tab.active { background: var(--gold); color: #fff; }
+
+.search-row { display: flex; gap: .45rem; align-items: center; }
+.depth-select {
+  padding: .42rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .6rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  outline: none;
+  transition: border-color .15s;
+  white-space: nowrap;
+}
+.depth-select:focus { border-color: var(--gold); }
+.search-input {
+  flex: 1;
+  padding: .42rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: 'EB Garamond', serif;
+  font-size: .95rem;
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+  transition: border-color .15s;
+}
+.search-input:focus { border-color: var(--gold); }
+.btn-viz {
+  padding: .42rem 1rem;
+  background: var(--gold);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .6rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  transition: background .15s;
+  white-space: nowrap;
+}
+.btn-viz:hover { background: var(--gold-light); }
+
+.legend {
+  display: flex;
+  gap: 1.2rem;
+  align-items: center;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .57rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── Graph area ── */
+.graph-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: #faf8f4;
+}
+.graph-svg { width: 100%; height: 100%; }
+
+/* D3 elements */
+.link { stroke: #c0b0a0; stroke-opacity: .5; }
+.node circle { cursor: pointer; stroke-width: 1.5px; }
+.node circle:hover { stroke-width: 3px; }
+.node text {
+  font-family: 'EB Garamond', serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ── Tooltip ── */
+.tooltip {
+  position: absolute;
+  background: var(--white);
+  border: 1px solid var(--border-gold);
+  border-radius: 8px;
+  padding: .65rem .95rem;
+  max-width: 270px;
+  pointer-events: none;
+  box-shadow: 0 4px 18px rgba(0,0,0,.11);
+  font-size: .88rem;
+  line-height: 1.45;
+  z-index: 100;
+  display: none;
+}
+.tooltip-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: .3rem;
+}
+.tooltip-badge {
+  display: inline-block;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .54rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  padding: .14rem .5rem;
+  border-radius: 20px;
+  margin-bottom: .4rem;
+}
+.tooltip-origin { color: var(--text-sec); font-size: .84rem; }
+
+/* ── Overlay messages ── */
+.overlay-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .9rem;
+  color: var(--text-muted);
+  font-family: 'EB Garamond', serif;
+  font-size: 1.05rem;
+  text-align: center;
+  padding: 2rem;
+  pointer-events: none;
+}
+.spinner {
+  width: 34px; height: 34px;
+  border: 3px solid var(--border);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Stats bar ── */
+.graph-stats {
+  position: absolute;
+  bottom: .7rem;
+  left: 1rem;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .58rem;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: rgba(250,248,244,.82);
+  padding: .3rem .7rem;
+  border-radius: 6px;
+  display: none;
+}
+
+/* ── Hint map link ── */
+.node-map-hint {
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: .54rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-decoration: none;
+  margin-top: .4rem;
+  display: inline-block;
+}
+{% endblock %}
+
+{% block body %}
+<div class="reseau-wrap">
+
+  <div class="reseau-toolbar">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="nom">Noms</button>
+      <button class="mode-tab" data-mode="prenom">Prénoms</button>
+    </div>
+
+    <div class="search-row">
+      <input class="search-input" id="searchInput" type="text"
+             placeholder="Ex : Dupont, Martin…" autocomplete="off">
+      <button class="btn-viz" id="btnViz">Visualiser</button>
+      <select class="depth-select" id="depthSelect">
+        <option value="1">1er degré</option>
+        <option value="2" selected>2e degré</option>
+        <option value="3">3e degré</option>
+        <option value="4">4e degré</option>
+      </select>
+    </div>
+
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="graph-area" id="graphArea">
+    <svg class="graph-svg" id="graphSvg"></svg>
+
+    <div class="tooltip" id="tooltip">
+      <div class="tooltip-name"   id="tipName"></div>
+      <div id="tipBadge"></div>
+      <div class="tooltip-origin" id="tipOrigin"></div>
+      <div id="tipLink"></div>
+    </div>
+
+    <div class="overlay-msg" id="overlayMsg">
+      <span>Recherchez un nom pour visualiser son réseau de parenté</span>
+    </div>
+
+    <div class="graph-stats" id="graphStats"></div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const COLORS = { 0: '#c9973a', 1: '#c05038', 2: '#2a7a7a', 3: '#6b4f8a', 4: '#3d7a5a' };
+const RADII  = { 0: 22, 1: 15, 2: 11, 3: 9, 4: 8 };
+const FSIZES = { 0: 13.5, 1: 11, 2: 9.5, 3: 8.5, 4: 8 };
+const LEVEL_LABELS = ['Nom recherché', 'Connexion directe', '2ᵉ degré', '3ᵉ degré', '4ᵉ degré'];
+
+let currentMode  = 'nom';
+let currentDepth = 2;
+let simulation   = null;
+
+function buildLegend(depth) {
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '';
+  for (let i = 0; i <= depth; i++) {
+    legend.innerHTML += `
+      <div class="legend-item">
+        <div class="legend-dot" style="background:${COLORS[i]}"></div>
+        <span>${LEVEL_LABELS[i]}</span>
+      </div>`;
+  }
+}
+buildLegend(2);
+
+// ── Mode tabs ────────────────────────────────────────────────────────────────
+document.querySelectorAll('.mode-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    document.getElementById('searchInput').placeholder =
+      currentMode === 'nom' ? 'Ex : Dupont, Martin…' : 'Ex : Pierre, Marie…';
+  });
+});
+
+// ── Depth select ─────────────────────────────────────────────────────────────
+document.getElementById('depthSelect').addEventListener('change', function () {
+  currentDepth = parseInt(this.value);
+  buildLegend(currentDepth);
+  const nom = document.getElementById('searchInput').value.trim();
+  if (nom) doSearch();
+});
+
+// ── Search ───────────────────────────────────────────────────────────────────
+document.getElementById('btnViz').addEventListener('click', doSearch);
+document.getElementById('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+});
+
+let _pollTimer     = null;
+let _pendingSearch = null;
+
+async function doSearch() {
+  const nom = document.getElementById('searchInput').value.trim();
+  if (!nom) return;
+  stopPolling();
+  showLoading();
+  try {
+    const res  = await fetch(`/api/reseau?nom=${encodeURIComponent(nom)}&mode=${currentMode}&depth=${currentDepth}`);
+    const data = await res.json();
+    if (!res.ok || data.error) { showMsg(data.error || 'Erreur'); return; }
+    if (data.status === 'building') {
+      _pendingSearch = nom;
+      startPolling();
+      return;
+    }
+    drawGraph(data);
+    updateUrl(nom, currentMode, currentDepth);
+  } catch (e) {
+    showMsg('Erreur réseau.');
+  }
+}
+
+function stopPolling() {
+  if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
+  _pendingSearch = null;
+}
+
+function startPolling() {
+  updateIndexProgress();
+  _pollTimer = setInterval(async () => {
+    const ready = await updateIndexProgress();
+    if (ready) {
+      stopPolling();
+      const nom = document.getElementById('searchInput').value.trim();
+      if (nom) doSearch();
+    }
+  }, 5000);
+}
+
+async function updateIndexProgress() {
+  try {
+    const res  = await fetch('/api/index_status');
+    const data = await res.json();
+    const STAGE_LABELS = {
+      idle:     'En attente…',
+      loading:  'Chargement des données…',
+      encoding: 'Calcul des embeddings',
+      saving:   'Sauvegarde de l\'index…',
+      ready:    'Index prêt !',
+      error:    'Erreur de construction',
+    };
+    if (data.ready) { return true; }
+    if (data.stage === 'error') {
+      showMsg(`Erreur : ${data.error || 'construction de l\'index échouée'}`);
+      stopPolling();
+      return false;
+    }
+    const label   = STAGE_LABELS[data.stage] || data.stage;
+    const pct     = data.total > 0 ? Math.round(data.done / data.total * 100) : 0;
+    const elapsed = data.elapsed != null ? ` — ${data.elapsed}s` : '';
+    const bar     = data.total > 0
+      ? `<div style="width:220px;height:5px;background:var(--border);border-radius:3px;margin:.5rem auto 0">
+           <div style="width:${pct}%;height:100%;background:var(--gold);border-radius:3px;transition:width .4s"></div>
+         </div>
+         <span style="font-size:.8rem">${data.done} / ${data.total} (${pct}%)${elapsed}</span>`
+      : `<span style="font-size:.8rem">${elapsed.trim()}</span>`;
+    showMsg(`⏳ ${label}${bar}<span style="font-size:.78rem;color:var(--text-muted)">Lancement automatique dès que l'index est prêt…</span>`);
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function showLoading() {
+  const o = document.getElementById('overlayMsg');
+  o.style.display = 'flex';
+  o.innerHTML = '<div class="spinner"></div><span>Calcul du réseau…</span>';
+  document.getElementById('graphStats').style.display = 'none';
+}
+function showMsg(msg) {
+  const o = document.getElementById('overlayMsg');
+  o.style.display = 'flex';
+  o.innerHTML = `<span>${msg}</span>`;
+}
+function hideOverlay() {
+  document.getElementById('overlayMsg').style.display = 'none';
+}
+
+// ── D3 graph ─────────────────────────────────────────────────────────────────
+function drawGraph(data) {
+  hideOverlay();
+  const svg  = d3.select('#graphSvg');
+  const area = document.getElementById('graphArea');
+  const W    = area.clientWidth;
+  const H    = area.clientHeight;
+
+  svg.selectAll('*').remove();
+  if (simulation) simulation.stop();
+
+  // Zoom container
+  const g = svg.append('g');
+  svg.call(
+    d3.zoom().scaleExtent([0.25, 5])
+      .on('zoom', ev => g.attr('transform', ev.transform))
+  );
+
+  // Deep-clone nodes/links to avoid d3 mutations on original data
+  const nodes = data.nodes.map(d => ({ ...d }));
+  const links = data.links.map(d => ({ ...d }));
+
+  // ── Force simulation ──
+  simulation = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links)
+      .id(d => d.id)
+      .distance(d => 90 + (1 - d.score) * 70)
+      .strength(0.45))
+    .force('charge', d3.forceManyBody()
+      .strength(d => [-700, -250, -150, -100, -70][d.level] ?? -70))
+    .force('center', d3.forceCenter(W / 2, H / 2))
+    .force('collide', d3.forceCollide(d => RADII[d.level] + 20).strength(0.75));
+
+  // ── Links ──
+  const link = g.append('g')
+    .selectAll('line')
+    .data(links)
+    .join('line')
+    .attr('class', 'link')
+    .attr('stroke-width', d => 0.8 + d.score * 2.2);
+
+  // ── Nodes ──
+  const node = g.append('g')
+    .selectAll('g')
+    .data(nodes)
+    .join('g')
+    .attr('class', 'node')
+    .call(d3.drag()
+      .on('start', (ev, d) => { if (!ev.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+      .on('drag',  (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
+      .on('end',   (ev, d) => { if (!ev.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
+    );
+
+  node.append('circle')
+    .attr('r', d => RADII[d.level])
+    .attr('fill', d => COLORS[d.level])
+    .attr('fill-opacity', d => d.level === 2 ? 0.7 : 0.88)
+    .attr('stroke', d => d3.color(COLORS[d.level]).darker(0.7))
+    .on('mouseenter', onHover)
+    .on('mouseleave', onLeave)
+    .on('click', onClick);
+
+  node.append('text')
+    .text(d => d.id)
+    .attr('text-anchor', 'middle')
+    .attr('dy', d => RADII[d.level] + 12)
+    .attr('font-size', d => FSIZES[d.level])
+    .attr('fill', d => d.level === 0 ? '#7a4e00' : '#3a2a20')
+    .attr('font-weight', d => d.level === 0 ? '700' : '400');
+
+  // ── Tick ──
+  simulation.on('tick', () => {
+    link
+      .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    node.attr('transform', d => `translate(${d.x},${d.y})`);
+  });
+
+  // ── Stats ──
+  const l1 = nodes.filter(n => n.level === 1).length;
+  const l2 = nodes.filter(n => n.level === 2).length;
+  const statsEl = document.getElementById('graphStats');
+  statsEl.textContent = `${nodes.length} nœuds · ${links.length} liens · ${l1} connexions directes · ${l2} secondaires`;
+  statsEl.style.display = 'block';
+}
+
+// ── Tooltip ──────────────────────────────────────────────────────────────────
+const tooltip  = document.getElementById('tooltip');
+const tipName  = document.getElementById('tipName');
+const tipBadge = document.getElementById('tipBadge');
+const tipOrigin = document.getElementById('tipOrigin');
+const tipLink  = document.getElementById('tipLink');
+
+function onHover(ev, d) {
+  tipName.textContent = d.id;
+  const c = COLORS[d.level];
+  tipBadge.innerHTML =
+    `<span class="tooltip-badge" style="background:${c}1a;color:${c};border:1px solid ${c}44">`
+    + LEVEL_LABELS[d.level] + '</span>';
+  tipOrigin.textContent = d.origin
+    ? d.origin + (d.origin.length >= 200 ? '…' : '')
+    : 'Origine non disponible';
+  tipLink.innerHTML =
+    `<a class="node-map-hint" href="/?search=${encodeURIComponent(d.id)}&mode=${currentMode}" target="_blank">→ Voir sur la carte</a>`;
+
+  positionTooltip(ev);
+  tooltip.style.display = 'block';
+}
+function onLeave() { tooltip.style.display = 'none'; }
+
+function positionTooltip(ev) {
+  const area = document.getElementById('graphArea');
+  const rect = area.getBoundingClientRect();
+  let x = ev.clientX - rect.left + 16;
+  let y = ev.clientY - rect.top  - 12;
+  const TW = 278, TH = 150;
+  if (x + TW > area.clientWidth)  x = ev.clientX - rect.left - TW - 12;
+  if (y + TH > area.clientHeight) y = ev.clientY - rect.top  - TH - 8;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top  = y + 'px';
+}
+
+// ── Click → reload ───────────────────────────────────────────────────────────
+function onClick(ev, d) {
+  ev.stopPropagation();
+  const current = document.getElementById('searchInput').value.trim();
+  if (d.id === current) return;
+  document.getElementById('searchInput').value = d.id;
+  doSearch();
+}
+
+// ── URL helpers ──────────────────────────────────────────────────────────────
+function updateUrl(nom, mode, depth) {
+  const u = new URL(location.href);
+  u.searchParams.set('nom', nom);
+  u.searchParams.set('mode', mode);
+  u.searchParams.set('depth', depth);
+  history.replaceState(null, '', u.toString());
+}
+
+// ── Auto-load from URL params ─────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const p     = new URLSearchParams(location.search);
+  const nom   = p.get('nom');
+  const mode  = p.get('mode')  || 'nom';
+  const depth = parseInt(p.get('depth') || '2');
+  if (nom) {
+    document.getElementById('searchInput').value = nom;
+    if (mode === 'prenom') {
+      document.querySelectorAll('.mode-tab').forEach(b =>
+        b.classList.toggle('active', b.dataset.mode === 'prenom'));
+      currentMode = 'prenom';
+    }
+    currentDepth = depth;
+    document.getElementById('depthSelect').value = depth;
+    buildLegend(depth);
+    doSearch();
+  }
+});
+</script>
+{% endblock %}

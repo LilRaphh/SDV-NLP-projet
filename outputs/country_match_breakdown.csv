@@ -1,0 +1,51 @@
+country,match_category,match_confidence,count
+Afrique subsaharienne,mot_cle_direct,forte,177
+Algérie,mot_cle_direct,forte,67
+Allemagne / Germanique,mot_cle_direct,forte,3492
+Amérique latine,mot_cle_direct,forte,3
+Angleterre,mot_cle_direct,forte,285
+Argentine,mot_cle_direct,forte,3
+Arménie,mot_cle_direct,forte,30
+Belgique,mot_cle_direct,forte,1184
+Berbère / Amazigh,mot_cle_direct,forte,97
+Brésil,mot_cle_direct,forte,6
+Canada,mot_cle_direct,forte,18
+Chine,mot_cle_direct,forte,20
+Espagne,langue_regionale,moyenne,737
+Espagne,mot_cle_direct,forte,550
+Europe,mot_cle_direct,forte,35
+France,departement_ville,forte,22682
+France,region_historique,moyenne,8615
+France,mot_cle_direct,forte,2987
+Grèce,mot_cle_direct,forte,155
+Hongrie,mot_cle_direct,forte,19
+Inde / Sanskrit,mot_cle_direct,forte,4
+Irak / Mésopotamie,mot_cle_direct,forte,6
+Iran / Perse,mot_cle_direct,forte,13
+Irlande / Celte,mot_cle_direct,forte,124
+Israël / Hébreu / Juif,mot_cle_direct,forte,232
+Italie,langue_savante,faible,1818
+Italie,mot_cle_direct,forte,1694
+Japon,mot_cle_direct,forte,2
+Liban / Phénicien,mot_cle_direct,forte,7
+Maroc,mot_cle_direct,forte,63
+Mexique,mot_cle_direct,forte,1
+Monde arabe,mot_cle_direct,forte,564
+Pakistan,mot_cle_direct,forte,3
+Pays de Galles,mot_cle_direct,forte,48
+Pays-Bas,mot_cle_direct,forte,414
+Pologne,mot_cle_direct,forte,282
+Portugal,mot_cle_direct,forte,200
+Roumanie,mot_cle_direct,forte,13
+Russie / Slave,mot_cle_direct,forte,89
+Scandinavie / Nordique,mot_cle_direct,forte,65
+Suisse,mot_cle_direct,forte,219
+Syrie / Araméen,mot_cle_direct,forte,13
+Thaïlande,mot_cle_direct,forte,1
+Tunisie,mot_cle_direct,forte,41
+Turquie,mot_cle_direct,forte,58
+Ukraine,mot_cle_direct,forte,22
+Vietnam,mot_cle_direct,forte,10
+Écosse,mot_cle_direct,forte,64
+Égypte,mot_cle_direct,forte,10
+États-Unis,mot_cle_direct,forte,12

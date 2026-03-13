@@ -1,0 +1,414 @@
+{% extends "base.html" %}
+
+{% block title %}Répartition des Prénoms · Généalogie des Noms{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+{% endblock %}
+
+{% block base_style %}
+  body { overflow-y: auto; }
+
+  /* ── Page layout ── */
+  .page { max-width: 1400px; margin: 0 auto; padding: 2rem 1.8rem 4rem; }
+
+  /* ── Header ── */
+  .page-header { margin-bottom: 1.8rem; }
+  .overline {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .62rem; letter-spacing: .32em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: .5rem;
+  }
+  .page-header h1 {
+    font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 700;
+    color: var(--ink); line-height: 1.1; margin-bottom: .35rem;
+  }
+  .page-header h1 em { color: var(--gold-light); font-style: italic; }
+  .page-header p { color: var(--text-muted); font-size: .9rem; font-style: italic; }
+
+  /* ── Search ── */
+  .search-bar {
+    display: flex; gap: .75rem; align-items: center;
+    background: var(--white); border: 1px solid var(--border-gold);
+    padding: .75rem 1.1rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04); margin-bottom: 1.6rem;
+  }
+  .search-bar input {
+    flex: 1; border: none; outline: none; background: transparent;
+    font-family: 'EB Garamond', serif; font-size: 1.1rem; color: var(--ink);
+  }
+  .search-bar input::placeholder { color: var(--text-muted); font-style: italic; }
+  .search-bar button {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 400;
+    letter-spacing: .18em; text-transform: uppercase; font-size: .65rem;
+    cursor: pointer; background: var(--gold); color: var(--white);
+    border: none; padding: .55rem 1.3rem; transition: background .18s;
+  }
+  .search-bar button:hover { background: var(--gold-light); }
+
+  /* ── Summary cards ── */
+  .summary-cards {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1rem; margin-bottom: 1.6rem;
+  }
+  @media (max-width: 800px) { .summary-cards { grid-template-columns: repeat(2, 1fr); } }
+  .card {
+    background: var(--white); border: 1px solid var(--border);
+    padding: 1rem 1.2rem; box-shadow: 0 2px 6px rgba(0,0,0,.03);
+  }
+  .card .label {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .62rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: .3rem;
+  }
+  .card .value {
+    font-family: 'Playfair Display', serif; font-size: 1.65rem;
+    font-weight: 700; color: var(--gold); line-height: 1.1;
+  }
+  .card .sub { font-size: .82rem; color: var(--text-sec); margin-top: .25rem; }
+
+  /* ── Main layout ── */
+  .main-layout { display: grid; grid-template-columns: 1fr 400px; gap: 1.5rem; }
+  @media (max-width: 1000px) { .main-layout { grid-template-columns: 1fr; } }
+
+  /* ── Section box ── */
+  .section-box {
+    background: var(--white); border: 1px solid var(--border);
+    overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  .section-box-header {
+    padding: .85rem 1.2rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif; font-size: 1.05rem;
+    font-weight: 700; color: var(--ink);
+  }
+
+  /* ── Map ── */
+  #map { height: 520px; z-index: 1; }
+  .map-legend {
+    display: flex; align-items: center; gap: .75rem;
+    padding: .65rem 1.2rem; border-top: 1px solid var(--border);
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .68rem; letter-spacing: .06em; color: var(--text-muted);
+  }
+  .legend-gradient {
+    flex: 1; height: 7px;
+    background: linear-gradient(to right, #f7f3ea, #b8870b);
+  }
+
+  /* ── Leaflet overrides ── */
+  .leaflet-popup-content-wrapper {
+    font-family: 'EB Garamond', serif;
+    box-shadow: 0 4px 16px rgba(0,0,0,.15) !important;
+    border: 1px solid var(--border-gold) !important;
+    border-radius: 2px !important;
+  }
+  .leaflet-popup-content { margin: .6rem .9rem !important; font-size: .95rem; }
+  .leaflet-popup-content strong { font-family: 'Playfair Display', serif; display: block; margin-bottom: .2rem; }
+  .leaflet-container { font-family: 'EB Garamond', serif; background: #f3efe8; }
+
+  /* ── Charts side ── */
+  .charts-section { display: flex; flex-direction: column; gap: 1.4rem; }
+  .chart-box {
+    background: var(--white); border: 1px solid var(--border);
+    padding: 1.1rem 1.3rem; box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  .chart-container { position: relative; height: 240px; }
+  .chart-container.tall { height: 290px; }
+
+  /* ── Timeline ── */
+  .timeline-section {
+    margin-top: 1.5rem; background: var(--white);
+    border: 1px solid var(--border); padding: 1.3rem 1.6rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  .timeline-section .chart-container { height: 220px; }
+  .timeline-title {
+    font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700;
+    color: var(--ink); margin-bottom: .9rem;
+    padding-bottom: .6rem; border-bottom: 2px solid var(--border-gold);
+  }
+
+  /* ── States ── */
+  .empty-state {
+    text-align: center; padding: 4rem 2rem;
+    color: var(--text-muted); font-style: italic; font-size: 1.05rem;
+  }
+  .empty-state em { color: var(--gold-light); font-style: italic; }
+  #loading-bar {
+    display: none; text-align: center; padding: 1.5rem; color: var(--text-muted);
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .72rem; letter-spacing: .18em; text-transform: uppercase;
+  }
+  #error-msg {
+    display: none;
+    background: rgba(192,80,58,.07); border: 1px solid rgba(192,80,58,.25);
+    color: #b03a22; padding: .8rem 1rem;
+    font-family: 'Josefin Sans', sans-serif; font-size: .78rem;
+    margin-bottom: 1rem;
+  }
+{% endblock %}
+
+{% block body %}
+<div class="page">
+
+  <div class="page-header">
+    <p class="overline">Prénoms · INSEE 2024</p>
+    <h1>Répartition des <em>Prénoms</em> en France</h1>
+    <p>Distribution régionale et évolution temporelle</p>
+  </div>
+
+  <form class="search-bar" id="search-form">
+    <input type="text" id="prenom-input" placeholder="Entrez un prénom (ex : Marie, Thomas, Camille…)" autocomplete="off" autofocus>
+    <button type="submit">Rechercher</button>
+  </form>
+
+  <div id="error-msg"></div>
+  <div id="loading-bar">Chargement des données…</div>
+
+  <div id="empty-state" class="empty-state">
+    <p>Entrez un prénom pour visualiser sa répartition à travers les régions françaises.</p>
+    <p style="margin-top:.5rem;font-size:.88rem">Source : <em>INSEE — Fichier des prénoms 2024</em></p>
+  </div>
+
+  <div id="results" style="display:none">
+
+    <!-- Summary cards -->
+    <div class="summary-cards">
+      <div class="card">
+        <div class="label">Total naissances</div>
+        <div class="value" id="card-total">—</div>
+        <div class="sub">toutes années confondues</div>
+      </div>
+      <div class="card">
+        <div class="label">Année de pic</div>
+        <div class="value" id="card-peak-year">—</div>
+        <div class="sub" id="card-peak-count"></div>
+      </div>
+      <div class="card">
+        <div class="label">Région principale</div>
+        <div class="value" id="card-top-region" style="font-size:1rem;padding-top:.3rem">—</div>
+        <div class="sub" id="card-top-region-count"></div>
+      </div>
+      <div class="card">
+        <div class="label">Genre dominant</div>
+        <div class="value" id="card-gender">—</div>
+        <div class="sub" id="card-gender-pct"></div>
+      </div>
+    </div>
+
+    <!-- Map + side charts -->
+    <div class="main-layout">
+
+      <div class="section-box">
+        <div class="section-box-header">
+          <div class="section-title">Distribution par région</div>
+        </div>
+        <div id="map"></div>
+        <div class="map-legend">
+          <span>0</span>
+          <div class="legend-gradient"></div>
+          <span id="legend-max">—</span>
+        </div>
+      </div>
+
+      <div class="charts-section">
+        <div class="chart-box">
+          <div class="section-title" style="margin-bottom:.8rem">Popularité par région</div>
+          <div class="chart-container tall">
+            <canvas id="regions-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Timeline -->
+    <div class="timeline-section">
+      <div class="timeline-title">Évolution nationale au fil des années</div>
+      <div class="chart-container">
+        <canvas id="timeline-chart"></canvas>
+      </div>
+    </div>
+
+  </div><!-- end results -->
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const GEOJSON_URL = 'https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/regions.geojson';
+
+  let map = null, geojsonLayer = null, geojsonData = null;
+  let regionsChart = null, timelineChart = null;
+
+  function initMap() {
+    if (map) return;
+    map = L.map('map', { center: [46.8, 2.3], zoom: 5, scrollWheelZoom: false });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap contributors © CARTO',
+      subdomains: 'abcd', maxZoom: 10,
+    }).addTo(map);
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function toHex(v) { return Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0'); }
+  function regionColor(value, maxValue) {
+    if (!value || !maxValue) return '#f7f3ea';
+    const t = Math.pow(value / maxValue, 0.5);
+    return `#${toHex(lerp(247,184,t))}${toHex(lerp(243,135,t))}${toHex(lerp(234,11,t))}`;
+  }
+
+  function renderChoropleth(regionData) {
+    if (!map || !geojsonData) return;
+    const maxVal = Math.max(...regionData.map(r => r.total), 1);
+    document.getElementById('legend-max').textContent = maxVal.toLocaleString('fr-FR');
+    const byCode = {};
+    regionData.forEach(r => { byCode[r.code] = r; });
+    if (geojsonLayer) geojsonLayer.remove();
+    geojsonLayer = L.geoJSON(geojsonData, {
+      style: feature => {
+        const entry = byCode[feature.properties.code];
+        return {
+          fillColor: entry ? regionColor(entry.total, maxVal) : '#f0ebe0',
+          fillOpacity: 0.82, color: '#ffffff', weight: 1.5, opacity: 1,
+        };
+      },
+      onEachFeature: (feature, layer) => {
+        const name  = feature.properties.nom;
+        const entry = byCode[feature.properties.code];
+        const total = entry ? entry.total.toLocaleString('fr-FR')    : '–';
+        const masc  = entry ? entry.masculin.toLocaleString('fr-FR') : '–';
+        const fem   = entry ? entry.feminin.toLocaleString('fr-FR')  : '–';
+        layer.bindPopup(`
+          <strong>${name}</strong><br>
+          Total : <strong>${total}</strong><br>
+          <span style="color:#2a7a7a">♂ ${masc}</span> &nbsp;
+          <span style="color:#c05038">♀ ${fem}</span>
+        `);
+        layer.on({
+          mouseover(e) { e.target.setStyle({ fillOpacity: 1, weight: 2.5 }); e.target.bringToFront(); },
+          mouseout(e)  { e.target.setStyle({ fillOpacity: 0.82, weight: 1.5 }); },
+        });
+      },
+    }).addTo(map);
+  }
+
+  async function loadGeoJSON() {
+    if (geojsonData) return;
+    geojsonData = await (await fetch(GEOJSON_URL)).json();
+  }
+
+  function fillCards(regionData, timelineData) {
+    const total = regionData.reduce((s, r) => s + r.total, 0);
+    document.getElementById('card-total').textContent = total.toLocaleString('fr-FR');
+    if (timelineData.length) {
+      const peak = timelineData.reduce((a, b) => b.total > a.total ? b : a);
+      document.getElementById('card-peak-year').textContent  = peak.annee;
+      document.getElementById('card-peak-count').textContent = `${peak.total.toLocaleString('fr-FR')} naissances`;
+    }
+    if (regionData.length) {
+      const top = regionData[0];
+      document.getElementById('card-top-region').textContent       = top.nom;
+      document.getElementById('card-top-region-count').textContent = `${top.total.toLocaleString('fr-FR')} naissances`;
+    }
+    const totalM = regionData.reduce((s, r) => s + r.masculin, 0);
+    const totalF = regionData.reduce((s, r) => s + r.feminin, 0);
+    const grand  = totalM + totalF;
+    if (grand > 0) {
+      const pct = Math.round(Math.max(totalM, totalF) / grand * 100);
+      document.getElementById('card-gender').textContent    = totalM >= totalF ? 'Masculin' : 'Féminin';
+      document.getElementById('card-gender-pct').textContent = `${pct} % des occurrences`;
+    }
+  }
+
+  function renderRegionsChart(regionData) {
+    if (regionsChart) regionsChart.destroy();
+    regionsChart = new Chart(document.getElementById('regions-chart'), {
+      type: 'bar',
+      data: {
+        labels: regionData.map(r => r.nom),
+        datasets: [
+          { label: 'Masculin', data: regionData.map(r => r.masculin), backgroundColor: 'rgba(42,122,122,0.72)', borderColor: '#2a7a7a', borderWidth: 1, borderRadius: 2 },
+          { label: 'Féminin',  data: regionData.map(r => r.feminin),  backgroundColor: 'rgba(192,80,56,0.65)',  borderColor: '#c05038', borderWidth: 1, borderRadius: 2 },
+        ],
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top', labels: { font: { family: "'Josefin Sans', sans-serif", size: 11 } } } },
+        scales: {
+          x: { stacked: true, beginAtZero: true, ticks: { font: { size: 11 } } },
+          y: { stacked: true, ticks: { font: { family: "'EB Garamond', serif", size: 12 } } },
+        },
+      },
+    });
+  }
+
+  function renderTimelineChart(timelineData) {
+    if (timelineChart) timelineChart.destroy();
+    timelineChart = new Chart(document.getElementById('timeline-chart'), {
+      type: 'line',
+      data: {
+        labels: timelineData.map(d => d.annee),
+        datasets: [
+          { label: 'Total',    data: timelineData.map(d => d.total),    borderColor: '#b8870b', backgroundColor: 'rgba(184,135,11,0.1)', borderWidth: 2.5, pointRadius: 2, fill: true, tension: 0.35 },
+          { label: 'Masculin', data: timelineData.map(d => d.masculin), borderColor: '#2a7a7a', backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 0, tension: 0.35 },
+          { label: 'Féminin',  data: timelineData.map(d => d.feminin),  borderColor: '#c05038', backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 0, tension: 0.35 },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top', labels: { font: { family: "'Josefin Sans', sans-serif", size: 11 } } } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 18, font: { size: 11 } } },
+          y: { beginAtZero: true },
+        },
+      },
+    });
+  }
+
+  async function search(prenom) {
+    setLoading(true); clearError();
+    try {
+      const [_, regionRes, statsRes] = await Promise.all([
+        loadGeoJSON(),
+        fetch(`/api/prenom-region/${encodeURIComponent(prenom)}`),
+        fetch(`/api/prenom-stats/${encodeURIComponent(prenom)}`),
+      ]);
+      if (!regionRes.ok || !statsRes.ok) throw new Error('Erreur serveur');
+      const regionData   = (await regionRes.json()).distribution_regions || [];
+      const timelineData = (await statsRes.json()).stats_nationales      || [];
+      if (!regionData.length && !timelineData.length) {
+        showError(`Aucune donnée INSEE trouvée pour « ${prenom} ». Ce prénom est peut-être absent du fichier 2024.`);
+        return;
+      }
+      document.getElementById('empty-state').style.display = 'none';
+      document.getElementById('results').style.display     = 'block';
+      initMap();
+      renderChoropleth(regionData);
+      fillCards(regionData, timelineData);
+      renderRegionsChart(regionData);
+      renderTimelineChart(timelineData);
+      setTimeout(() => map && map.invalidateSize(), 50);
+    } catch (err) {
+      showError(`Impossible de charger les données : ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function setLoading(on) { document.getElementById('loading-bar').style.display = on ? 'block' : 'none'; }
+  function showError(msg) { const el = document.getElementById('error-msg'); el.textContent = msg; el.style.display = 'block'; }
+  function clearError()   { document.getElementById('error-msg').style.display = 'none'; }
+
+  document.getElementById('search-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const val = document.getElementById('prenom-input').value.trim();
+    if (val.length >= 2) search(val);
+  });
+</script>
+{% endblock %}

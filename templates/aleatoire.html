@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block title %}Aléatoire · Généalogie des Noms{% endblock %}
+
+{% block base_style %}
+  body { overflow-y: auto; }
+
+  /* ─── Page layout ─── */
+  .page-wrap {
+    min-height: calc(100vh - var(--nav-h));
+    display: flex; align-items: center; justify-content: center;
+    padding: 3rem 1.8rem;
+  }
+
+  .card-shell {
+    width: 100%; max-width: 640px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 32px rgba(0,0,0,0.07);
+    display: flex; flex-direction: column;
+  }
+
+  /* ─── Mode tabs ─── */
+  .mode-tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+  }
+  .mode-tab {
+    flex: 1;
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .62rem; letter-spacing: .2em; text-transform: uppercase;
+    background: none; border: none; border-bottom: 2px solid transparent;
+    padding: .8rem 1rem; margin-bottom: -1px;
+    color: var(--text-muted); cursor: pointer; transition: all .18s;
+  }
+  .mode-tab:hover { color: var(--gold-light); }
+  .mode-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  /* ─── Main content ─── */
+  .card-body { padding: 2.4rem 2.6rem 2rem; flex: 1; }
+
+  .overline {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .6rem; letter-spacing: .3em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 1rem;
+  }
+
+  /* Name display */
+  .name-wrap {
+    min-height: 80px; display: flex; align-items: baseline; gap: .65rem;
+    flex-wrap: wrap; margin-bottom: .6rem;
+  }
+  #res-name {
+    font-family: 'Playfair Display', serif; font-size: 3rem; font-weight: 700;
+    color: var(--ink); line-height: 1; transition: opacity .25s;
+  }
+  #res-name.fading { opacity: 0; transform: translateY(6px); }
+  #res-name { transition: opacity .22s, transform .22s; }
+
+  /* Geo badge */
+  .geo-badge {
+    display: inline-flex; align-items: center; gap: .3rem;
+    font-family: 'Josefin Sans', sans-serif; font-size: .65rem; font-weight: 300;
+    letter-spacing: .1em; color: var(--gold);
+    background: rgba(184,135,11,0.08); border: 1px solid rgba(184,135,11,0.2);
+    padding: .18rem .55rem; margin-bottom: .9rem;
+  }
+  .geo-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+
+  /* Origin text */
+  #res-origin {
+    font-size: .95rem; line-height: 1.78; color: var(--text-sec);
+    font-style: italic; min-height: 3.5rem;
+  }
+
+  /* Keywords */
+  .kw-list { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .85rem; }
+  .kw-tag {
+    font-family: 'Josefin Sans', sans-serif; font-size: .6rem; letter-spacing: .1em;
+    text-transform: uppercase; background: rgba(184,135,11,0.07);
+    border: 1px solid rgba(184,135,11,0.18); color: var(--gold);
+    padding: .15rem .5rem;
+  }
+
+  /* Source */
+  #res-link {
+    display: none; margin-top: .65rem;
+    font-family: 'Josefin Sans', sans-serif; font-size: .63rem; letter-spacing: .08em;
+    color: var(--gold); text-decoration: none;
+  }
+  #res-link:hover { text-decoration: underline; }
+
+  /* ─── Actions ─── */
+  .card-actions {
+    padding: 1.2rem 2.6rem 1.6rem;
+    border-top: 1px solid var(--border);
+    display: flex; gap: .8rem; flex-wrap: wrap; align-items: center;
+  }
+  .btn-new {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 400;
+    font-size: .68rem; letter-spacing: .2em; text-transform: uppercase;
+    background: var(--gold); color: #fff; border: none;
+    padding: .7rem 1.6rem; cursor: pointer; transition: background .18s;
+  }
+  .btn-new:hover { background: var(--gold-light); }
+  .btn-new:disabled { opacity: .45; cursor: wait; }
+  .btn-map {
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .65rem; letter-spacing: .15em; text-transform: uppercase;
+    background: none; color: var(--gold);
+    border: 1px solid var(--border-gold);
+    padding: .68rem 1.3rem; cursor: pointer; transition: all .18s;
+    text-decoration: none; display: inline-flex; align-items: center;
+  }
+  .btn-map:hover { background: rgba(184,135,11,0.06); border-color: var(--gold); }
+
+  /* ─── Spinner ─── */
+  .spinner-wrap { display: flex; justify-content: center; padding: 2.5rem 0; }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid rgba(184,135,11,0.15); border-top-color: var(--gold);
+    border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── Placeholder ─── */
+  #placeholder {
+    padding: 2.4rem 2.6rem 1.5rem;
+    font-family: 'Josefin Sans', sans-serif; font-weight: 300;
+    font-size: .72rem; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--text-muted); text-align: center;
+  }
+
+  /* Error */
+  .error-box {
+    margin: 1rem 2.6rem;
+    background: rgba(192,80,58,.07); border: 1px solid rgba(192,80,58,.25);
+    color: #b03a22; padding: .75rem 1rem;
+    font-family: 'Josefin Sans', sans-serif; font-size: .78rem; letter-spacing: .04em;
+    display: none;
+  }
+{% endblock %}
+
+{% block body %}
+<div class="page-wrap">
+  <div class="card-shell">
+
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="nom" onclick="setMode('nom')">Noms de famille</button>
+      <button class="mode-tab" data-mode="prenom" onclick="setMode('prenom')">Prénoms</button>
+    </div>
+
+    <div id="placeholder">
+      Cliquez sur « Découvrir » pour explorer un nom aléatoire
+    </div>
+
+    <div id="content-area" style="display:none">
+      <div class="card-body">
+        <p class="overline" id="overline-label">Découverte aléatoire · Nom de famille</p>
+        <div class="name-wrap">
+          <div id="res-name"></div>
+        </div>
+        <div class="geo-badge" id="geo-badge" style="display:none">
+          <span class="geo-dot"></span>
+          <span id="res-geo-label"></span>
+        </div>
+        <div id="res-origin"></div>
+        <div class="kw-list" id="res-keywords"></div>
+        <a id="res-link" href="#" target="_blank"></a>
+      </div>
+    </div>
+
+    <div class="spinner-wrap" id="spinner" style="display:none">
+      <div class="spinner"></div>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div class="card-actions">
+      <button class="btn-new" id="btn-new" onclick="discover()">Découvrir</button>
+      <a class="btn-map" id="btn-map" href="#" style="display:none">→ Voir sur la carte</a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentMode = 'nom';
+let currentName = null;
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  document.getElementById('overline-label').textContent =
+    mode === 'prenom' ? 'Découverte aléatoire · Prénom' : 'Découverte aléatoire · Nom de famille';
+  // Reset display
+  document.getElementById('content-area').style.display = 'none';
+  document.getElementById('placeholder').style.display = 'block';
+  document.getElementById('btn-map').style.display = 'none';
+  document.getElementById('error-box').style.display = 'none';
+  currentName = null;
+}
+
+async function discover() {
+  const btn = document.getElementById('btn-new');
+  btn.disabled = true;
+  document.getElementById('error-box').style.display = 'none';
+
+  // Fade out name if already shown
+  const nameEl = document.getElementById('res-name');
+  if (currentName) {
+    nameEl.classList.add('fading');
+    await new Promise(r => setTimeout(r, 200));
+  } else {
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('spinner').style.display = 'flex';
+  }
+
+  const endpoint = currentMode === 'prenom' ? '/api/random-prenom' : '/api/random-nom';
+  try {
+    const r = await fetch(endpoint);
+    const d = await r.json();
+    if (d.error) { showError(d.error); return; }
+    renderResult(d);
+  } catch(e) {
+    showError('Impossible de contacter le serveur.');
+  } finally {
+    btn.disabled = false;
+    document.getElementById('spinner').style.display = 'none';
+  }
+}
+
+const FLAGS = {
+  'France':'🇫🇷','Allemagne':'🇩🇪','Espagne':'🇪🇸','Portugal':'🇵🇹','Italie':'🇮🇹',
+  'Grèce':'🇬🇷','Royaume-Uni':'🇬🇧','Irlande':'🇮🇪','Belgique/France':'🇧🇪',
+  'Norvège/Suède':'🇸🇪','Norvège':'🇳🇴','Suède':'🇸🇪','Danemark':'🇩🇰',
+  'Pays-Bas':'🇳🇱','Suisse':'🇨🇭','Autriche':'🇦🇹',"Europe de l'Est":'🇵🇱',
+  'Russie':'🇷🇺','Pologne':'🇵🇱','Hongrie':'🇭🇺','Proche-Orient':'🕌',
+  'Israël':'🇮🇱','Monde arabe':'🌙','Maghreb':'🇲🇦','Turquie':'🇹🇷',
+  'Afrique':'🌍','Chine':'🇨🇳','Québec':'🍁','Canada':'🇨🇦',
+};
+
+function renderResult(d) {
+  currentName = d.name;
+  const nameEl = document.getElementById('res-name');
+  nameEl.classList.remove('fading');
+  nameEl.textContent = d.name;
+
+  // Geo
+  const geo = d.geo;
+  const badge = document.getElementById('geo-badge');
+  if (geo) {
+    const flag = FLAGS[geo.country] || '🌐';
+    document.getElementById('res-geo-label').textContent = `${flag} ${geo.label} — ${geo.country}`;
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+
+  // Origin text
+  const originEl = document.getElementById('res-origin');
+  const txt = (d.origin && d.origin.origin) || '';
+  if (txt) {
+    originEl.textContent = txt;
+    originEl.style.opacity = '1';
+  } else {
+    originEl.innerHTML = '<span style="opacity:.35">Aucune information disponible.</span>';
+  }
+
+  // Keywords
+  const kwEl = document.getElementById('res-keywords');
+  kwEl.innerHTML = '';
+  (d.keywords || []).forEach(kw => {
+    const t = document.createElement('span'); t.className = 'kw-tag'; t.textContent = kw;
+    kwEl.appendChild(t);
+  });
+
+  // Source link
+  const lk = document.getElementById('res-link');
+  if (d.origin && d.origin.url) {
+    lk.href = d.origin.url;
+    lk.textContent = currentMode === 'prenom' ? '→ signification-prenom.com' : '→ originenom.com';
+    lk.style.display = 'inline-block';
+  } else {
+    lk.style.display = 'none';
+  }
+
+  // Map button
+  const mapBtn = document.getElementById('btn-map');
+  const mapUrl = `/?search=${encodeURIComponent(d.name)}${currentMode === 'prenom' ? '&mode=prenom' : ''}`;
+  mapBtn.href = mapUrl;
+  mapBtn.style.display = 'inline-flex';
+
+  document.getElementById('content-area').style.display = 'block';
+}
+
+function showError(msg) {
+  const e = document.getElementById('error-box');
+  e.textContent = msg; e.style.display = 'block';
+  document.getElementById('placeholder').style.display = 'block';
+}
+
+// ─── URL param pre-mode ───
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.get('mode') === 'prenom') setMode('prenom');
+</script>
+{% endblock %}
